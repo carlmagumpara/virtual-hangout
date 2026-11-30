@@ -49,6 +49,7 @@ export function createGameServer() {
 
   const server = http.createServer(app);
   const io = new Server(server, {
+    path: process.env.SOCKET_IO_PATH || '/socket.io',
     cors: { origin: allowedOrigins, methods: ['GET', 'POST'] },
     maxHttpBufferSize: 1e5
   });

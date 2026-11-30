@@ -10,8 +10,8 @@ Built with React + Vite + Tailwind CSS on the frontend, Express + Socket.IO on t
 shared/            constant definitions, tile map, collision, avatar catalog, validation
 frontend/          React app, canvas renderer, UI, hooks, localStorage profile
 backend/           Express + Socket.IO server, authoritative movement and chat validation
-api/socket-io.js   Vercel Function entrypoint that exports the same HTTP server
-vercel.json        Vercel build + routing configuration
+backend/api/socket-io.js  Vercel Function entrypoint for the backend service
+vercel.json               Vercel Services + routing configuration (one deployment)
 ```
 
 Frontend highlights:
@@ -90,11 +90,19 @@ Voice uses browser-native WebRTC (`getUserMedia` + `RTCPeerConnection`). The ser
 
 ## Deployment
 
-### Vercel (frontend + Socket.IO in one project)
+### Vercel (one project, one deployment)
 
-The root `vercel.json` builds the Vite app to `frontend/dist`, serves it statically, and exposes `api/socket-io.js` as a Node.js Function using Vercel's WebSocket support (Fluid Compute). Import the repository into Vercel with root directory `.` — the root `package.json` workspaces install both packages.
+`vercel.json` declares two Vercel Services that ship together in a single deployment: the Vite frontend (`frontend/`) and the Node/Socket.IO backend (`backend/`, via `backend/api/socket-io.js`). Top-level rewrites send `/api/(.*)` to the backend and everything else to the frontend. This is Vercel Services (beta on all plans).
 
-The client uses `transports: ['websocket']` and the path `/api/socket-io/socket.io` in production, which is required on Vercel (Socket.IO's default long-polling transport does not work there). No CORS is needed because the app and socket share an origin.
+The client uses `transports: ['websocket']` with the path `/api/socket-io/socket.io` in production. The backend sets `SOCKET_IO_PATH` to that same value via a project environment variable so Socket.IO matches the routed path. No CORS configuration is needed — the app and socket share an origin.
+
+Deploy from the repository root:
+
+```bash
+vercel deploy --prod --yes
+```
+
+If deployment protection is enabled, use `vercel curl <url>` for HTTP checks and attach a Vercel OIDC token as `x-vercel-trusted-oidc-idp-token` for browser automation.
 
 > **In-memory state caveat:** Vercel Functions pin a WebSocket to an instance for its lifetime but give no instance affinity across connections. A reconnect or new deployment may place players on different instances, so each would only see the players on its own instance. That is acceptable for demos and small groups. For a consistent single world, either (a) deploy the backend to a persistent Node host and point the Vercel frontend at it via `VITE_SOCKET_URL`, or (b) add `@socketio/redis-adapter` with a Marketplace Redis store. Connections also close at the function's `maxDuration` (300s); clients automatically reconnect and reload the full world state.
 
